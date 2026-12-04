@@ -1,6 +1,5 @@
 'use client'
 
-import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -82,7 +81,7 @@ export function Nebula() {
         position: [Math.cos(angle) * r, (Math.random() - 0.5) * 5, Math.sin(angle) * r] as [number, number, number],
         scale: 9 + Math.random() * 16,
         color: NEBULA_COLORS[i % NEBULA_COLORS.length],
-        opacity: 0.18 + Math.random() * 0.22,
+        opacity: 0.1 + Math.random() * 0.16,
         rotation: Math.random() * Math.PI * 2,
       }
     })
@@ -176,20 +175,51 @@ function DottedRing({ radius, color, tilt, speed }: { radius: number; color: str
   )
 }
 
-export function OrbitalRings({ nextNumber, showLabel }: { nextNumber: number; showLabel: boolean }) {
+export function OrbitalRings() {
   return (
     <group>
       <DottedRing radius={3.4} color="#f5c451" tilt={0.05} speed={0.05} />
       <DottedRing radius={6.5} color="#67e8f9" tilt={-0.04} speed={-0.03} />
       <DottedRing radius={10.5} color="#67e8f9" tilt={0.03} speed={0.02} />
       <DottedRing radius={15} color="#a78bfa" tilt={-0.02} speed={-0.012} />
-      {showLabel && (
-        <Html position={[0, 1.4, 0]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="whitespace-nowrap rounded-full border border-primary/30 bg-background/40 px-3 py-1 font-mono text-[10px] tracking-[0.2em] text-primary uppercase backdrop-blur-sm sm:text-xs">
-            {`Orbit open — Claim secret ${formatCapsuleId(nextNumber)}`}
-          </div>
-        </Html>
-      )}
     </group>
+  )
+}
+
+const LABEL_ANCHOR = new THREE.Vector3(0, 1.4, 0)
+
+export function OrbitLabelTracker({ labelRef }: { labelRef: React.RefObject<HTMLDivElement | null> }) {
+  const projected = useRef(new THREE.Vector3())
+  useFrame(({ camera, size }) => {
+    const el = labelRef.current
+    if (!el) return
+    const v = projected.current.copy(LABEL_ANCHOR).project(camera)
+    const behind = v.z > 1
+    const x = (v.x * 0.5 + 0.5) * size.width
+    const y = (-v.y * 0.5 + 0.5) * size.height
+    el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
+    el.style.visibility = behind ? 'hidden' : 'visible'
+  })
+  return null
+}
+
+export function OrbitLabel({
+  labelRef,
+  nextNumber,
+  visible,
+}: {
+  labelRef: React.RefObject<HTMLDivElement | null>
+  nextNumber: number
+  visible: boolean
+}) {
+  return (
+    <div
+      ref={labelRef}
+      aria-hidden={!visible}
+      className="pointer-events-none absolute top-0 left-0 z-[5] whitespace-nowrap rounded-full border border-primary/30 bg-background/40 px-3 py-1 font-mono text-[10px] tracking-[0.2em] text-primary uppercase backdrop-blur-sm transition-opacity duration-500 sm:text-xs"
+      style={{ opacity: visible ? 1 : 0 }}
+    >
+      {`Orbit open — Claim secret ${formatCapsuleId(nextNumber)}`}
+    </div>
   )
 }

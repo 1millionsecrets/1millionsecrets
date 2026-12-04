@@ -41,6 +41,7 @@ function createAssets() {
       inner: new THREE.CapsuleGeometry(RADIUS * 0.45, HALF * 0.7, 8, 16),
       ring: new THREE.TorusGeometry(RADIUS * 1.04, RADIUS * 0.13, 12, 56),
       hit: new THREE.SphereGeometry(0.5, 12, 12),
+      seal: new THREE.CircleGeometry(RADIUS, 40),
     },
     material: {
       metal: new THREE.MeshStandardMaterial({
@@ -50,9 +51,10 @@ function createAssets() {
         map: brushed,
         roughnessMap: brushed,
       }),
-      glass: { standard: glass(cyan, 0.9), vip: glass(gold, 1.4) },
-      inner: { standard: glowCore(cyan, 2.2), vip: glowCore(gold, 3.2) },
-      ring: { standard: glowCore(cyan, 4), vip: glowCore(gold, 6) },
+      glass: { standard: glass(cyan, 0.35), vip: glass(gold, 0.5) },
+      inner: { standard: glowCore(cyan, 1.6), vip: glowCore(gold, 2.2) },
+      ring: { standard: glowCore(cyan, 3.2), vip: glowCore(gold, 4.5) },
+      seal: new THREE.MeshStandardMaterial({ color: '#1b1e26', metalness: 1, roughness: 0.4, side: THREE.DoubleSide }),
       hit: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }),
     },
   }
@@ -101,7 +103,7 @@ export function CapsuleMesh({
       orbit.height * p + Math.sin(t * 0.7 + orbit.phase) * 0.08,
       Math.sin(angle) * r,
     )
-    focusScale.current = THREE.MathUtils.damp(focusScale.current, isFocused ? 1.35 : 1, 6, delta)
+    focusScale.current = THREE.MathUtils.damp(focusScale.current, isFocused ? 1.15 : 1, 6, delta)
     group.current.scale.setScalar(baseScale * focusScale.current * (0.15 + 0.85 * p))
     body.current.rotation.set(Math.PI / 2 + orbit.tilt, t * 0.35 + orbit.phase, -angle)
     if (halo.current) {
@@ -130,6 +132,7 @@ export function CapsuleMesh({
         <mesh geometry={geometry.cylinder} material={material.glass[tier]} position={[0, HALF / 2, 0]} />
         <mesh geometry={geometry.topCap} material={material.glass[tier]} position={[0, HALF, 0]} />
         <mesh geometry={geometry.inner} material={material.inner[tier]} position={[0, HALF * 0.6, 0]} scale={[1, 0.55, 1]} />
+        <mesh geometry={geometry.seal} material={material.seal} rotation={[Math.PI / 2, 0, 0]} />
         <mesh geometry={geometry.ring} material={material.ring[tier]} rotation={[Math.PI / 2, 0, 0]} />
       </group>
       <sprite ref={halo} scale={1}>

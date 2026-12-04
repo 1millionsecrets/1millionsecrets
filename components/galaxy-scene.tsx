@@ -7,11 +7,12 @@ import { useCallback, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import type { Capsule } from '@/lib/capsules'
 import { CapsuleMesh } from './scene/capsule-mesh'
-import { GenesisCore, Nebula, OrbitalRings, SpiralGalaxy } from './scene/cosmos'
+import { GenesisCore, Nebula, OrbitLabel, OrbitLabelTracker, OrbitalRings, SpiralGalaxy } from './scene/cosmos'
 
 type Registry = Map<number, THREE.Object3D>
 
 const ORIGIN = new THREE.Vector3()
+const FOCUS_DROP = 0.75
 
 function CameraRig({ focusId, registry }: { focusId: number | null; registry: React.RefObject<Registry> }) {
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3 } | null
@@ -35,11 +36,12 @@ function CameraRig({ focusId, registry }: { focusId: number | null; registry: Re
       const obj = registry.current.get(focusId)
       if (!obj) return
       obj.getWorldPosition(pos)
+      pos.y -= FOCUS_DROP
 
       if (phase.current === 'flying') {
         dir.copy(camera.position).sub(pos).normalize()
-        desired.copy(pos).addScaledVector(dir, 3)
-        desired.y = Math.max(desired.y, pos.y + 0.9)
+        desired.copy(pos).addScaledVector(dir, 5.2)
+        desired.y = Math.max(desired.y, pos.y + 1.8)
         target.lerp(pos, k)
         camera.position.lerp(desired, k)
         const arrived = target.distanceTo(pos) < 0.04 && camera.position.distanceTo(desired) < 0.15
@@ -62,9 +64,9 @@ function SceneContents({
   capsules,
   focusId,
   newIds,
-  nextNumber,
   onSelect,
-}: GalaxySceneProps) {
+  labelRef,
+}: Omit<GalaxySceneProps, 'nextNumber'> & { labelRef: React.RefObject<HTMLDivElement | null> }) {
   const registry = useRef<Registry>(new Map())
   const register = useCallback((id: number, obj: THREE.Object3D | null) => {
     if (obj) registry.current.set(id, obj)
@@ -86,7 +88,8 @@ function SceneContents({
       <Nebula />
       <SpiralGalaxy />
       <GenesisCore />
-      <OrbitalRings nextNumber={nextNumber} showLabel={focusId == null} />
+      <OrbitalRings />
+      <OrbitLabelTracker labelRef={labelRef} />
 
       {capsules.map((capsule) => (
         <CapsuleMesh
@@ -128,15 +131,19 @@ export interface GalaxySceneProps {
   onSelect: (id: number) => void
 }
 
-export default function GalaxyScene(props: GalaxySceneProps) {
+export default function GalaxyScene({ nextNumber, ...props }: GalaxySceneProps) {
+  const labelRef = useRef<HTMLDivElement>(null)
   return (
-    <Canvas
-      className="touch-none"
-      dpr={[1, 1.75]}
-      gl={{ antialias: false, powerPreference: 'high-performance' }}
-      camera={{ position: [0, 11, 22], fov: 55, near: 0.05, far: 400 }}
-    >
-      <SceneContents {...props} />
-    </Canvas>
+    <div className="relative size-full overflow-hidden">
+      <Canvas
+        className="touch-none"
+        dpr={[1, 1.75]}
+        gl={{ antialias: false, powerPreference: 'high-performance' }}
+        camera={{ position: [0, 11, 22], fov: 55, near: 0.05, far: 400 }}
+      >
+        <SceneContents {...props} labelRef={labelRef} />
+      </Canvas>
+      <OrbitLabel labelRef={labelRef} nextNumber={nextNumber} visible={props.focusId == null} />
+    </div>
   )
 }

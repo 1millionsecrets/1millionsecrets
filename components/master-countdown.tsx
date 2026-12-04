@@ -23,8 +23,8 @@ export function MasterCountdown() {
 
   return (
     <div className="flex flex-col items-start gap-0.5" aria-live="off">
-      <span className="font-mono text-[9px] tracking-[0.25em] text-muted-foreground uppercase sm:text-[10px]">
-        {open ? 'Vault status' : 'Unlocks Jan 1, 2035 UTC'}
+      <span className="font-mono text-[9px] tracking-[0.2em] whitespace-nowrap text-muted-foreground uppercase sm:text-[10px]">
+        {open ? 'Vault status' : 'Unlocks 01.01.2035 UTC'}
       </span>
       {open ? (
         <span className="font-mono text-sm font-semibold text-success">VAULT OPEN</span>

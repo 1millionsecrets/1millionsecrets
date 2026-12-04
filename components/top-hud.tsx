@@ -49,7 +49,7 @@ export function TopHud({
               </span>
               Live
             </span>
-            <span className="font-mono text-sm font-semibold text-foreground tabular-nums sm:text-base">
+            <span className="font-mono text-xs font-semibold whitespace-nowrap text-foreground uppercase tabular-nums sm:text-base">
               {total.toLocaleString('en-US')}
               <span className="text-muted-foreground">{` / ${MAX_CAPSULES.toLocaleString('en-US')} sealed`}</span>
             </span>
