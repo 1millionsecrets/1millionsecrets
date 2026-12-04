@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { findCapsule, matchesFilter, type Capsule, type CapsulesResponse, type Filter } from '@/lib/capsules'
+import { findCapsule, matchesFilter, type Capsule, type CapsulesResponse, type Filter, type Tier } from '@/lib/capsules'
 import { CapsuleCard } from './capsule-card'
 import { SealModal } from './seal-modal'
 import { SealedShareCard } from './sealed-share-card'
@@ -33,6 +33,7 @@ export function SecretsApp({ initialSecretId }: { initialSecretId: number | null
 
   const [welcomeOpen, setWelcomeOpen] = useState(initialSecretId == null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [modalTier, setModalTier] = useState<Tier>('standard')
   const [filter, setFilter] = useState<Filter>('all')
   const [focusId, setFocusId] = useState<number | null>(null)
   const [sealed, setSealed] = useState<Capsule | null>(null)
@@ -48,9 +49,10 @@ export function SecretsApp({ initialSecretId }: { initialSecretId: number | null
   const visible = useMemo(() => capsules.filter((c) => matchesFilter(c, filter)), [capsules, filter])
   const focused = focusId != null ? capsules.find((c) => c.id === focusId) ?? null : null
 
-  const openModal = useCallback(() => {
+  const openModal = useCallback((tier: Tier) => {
     setWelcomeOpen(false)
     setFocusId(null)
+    setModalTier(tier)
     setModalOpen(true)
   }, [])
   const closeWelcome = useCallback(() => setWelcomeOpen(false), [])
@@ -107,7 +109,7 @@ export function SecretsApp({ initialSecretId }: { initialSecretId: number | null
 
       {focused && !modalOpen && !sealed && <CapsuleCard key={focused.id} capsule={focused} onClose={closeCard} />}
 
-      {modalOpen && <SealModal nextNumber={nextNumber} onClose={closeModal} onSealed={handleSealed} />}
+      {modalOpen && <SealModal nextNumber={nextNumber} initialTier={modalTier} onClose={closeModal} onSealed={handleSealed} />}
 
       {sealed && (
         <SealedShareCard

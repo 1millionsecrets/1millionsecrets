@@ -13,6 +13,7 @@ type Registry = Map<number, THREE.Object3D>
 
 const ORIGIN = new THREE.Vector3()
 const FOCUS_DROP = 0.75
+const RETURN_DISTANCE = 18
 
 function CameraRig({ focusId, registry }: { focusId: number | null; registry: React.RefObject<Registry> }) {
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3 } | null
@@ -53,7 +54,11 @@ function CameraRig({ focusId, registry }: { focusId: number | null; registry: Re
       }
     } else if (phase.current === 'returning') {
       target.lerp(ORIGIN, k)
-      if (target.distanceTo(ORIGIN) < 0.02) phase.current = 'idle'
+      const distance = camera.position.length()
+      if (distance < RETURN_DISTANCE) {
+        camera.position.setLength(THREE.MathUtils.lerp(distance, RETURN_DISTANCE, k))
+      }
+      if (target.distanceTo(ORIGIN) < 0.02 && camera.position.length() > RETURN_DISTANCE - 0.2) phase.current = 'idle'
     }
   })
 

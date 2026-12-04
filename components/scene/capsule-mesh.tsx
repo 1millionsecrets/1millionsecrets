@@ -12,6 +12,18 @@ const HALF = 0.2
 type Assets = ReturnType<typeof createAssets>
 let assets: Assets | null = null
 
+function tintedMetal(brushed: THREE.Texture, color: string, emissive: string) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    emissive,
+    emissiveIntensity: 0.85,
+    metalness: 0.55,
+    roughness: 0.32,
+    map: brushed,
+    roughnessMap: brushed,
+  })
+}
+
 function createAssets() {
   const brushed = getBrushedTexture()
   const cyan = new THREE.Color('#2ee6ff')
@@ -44,17 +56,17 @@ function createAssets() {
       seal: new THREE.CircleGeometry(RADIUS, 40),
     },
     material: {
-      metal: new THREE.MeshStandardMaterial({
-        color: '#3a3f4b',
-        metalness: 1,
-        roughness: 0.34,
-        map: brushed,
-        roughnessMap: brushed,
-      }),
+      metal: {
+        standard: tintedMetal(brushed, '#3fe4ff', '#0a8fb0'),
+        vip: tintedMetal(brushed, '#ffd257', '#b07a0a'),
+      },
       glass: { standard: glass(cyan, 0.35), vip: glass(gold, 0.5) },
       inner: { standard: glowCore(cyan, 1.6), vip: glowCore(gold, 2.2) },
       ring: { standard: glowCore(cyan, 3.2), vip: glowCore(gold, 4.5) },
-      seal: new THREE.MeshStandardMaterial({ color: '#1b1e26', metalness: 1, roughness: 0.4, side: THREE.DoubleSide }),
+      seal: {
+        standard: new THREE.MeshStandardMaterial({ color: '#0b6f88', metalness: 1, roughness: 0.4, side: THREE.DoubleSide }),
+        vip: new THREE.MeshStandardMaterial({ color: '#8f630a', metalness: 1, roughness: 0.4, side: THREE.DoubleSide }),
+      },
       hit: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }),
     },
   }
@@ -127,12 +139,12 @@ export function CapsuleMesh({
       }}
     >
       <group ref={body}>
-        <mesh geometry={geometry.cylinder} material={material.metal} position={[0, -HALF / 2, 0]} />
-        <mesh geometry={geometry.bottomCap} material={material.metal} position={[0, -HALF, 0]} />
+        <mesh geometry={geometry.cylinder} material={material.metal[tier]} position={[0, -HALF / 2, 0]} />
+        <mesh geometry={geometry.bottomCap} material={material.metal[tier]} position={[0, -HALF, 0]} />
         <mesh geometry={geometry.cylinder} material={material.glass[tier]} position={[0, HALF / 2, 0]} />
         <mesh geometry={geometry.topCap} material={material.glass[tier]} position={[0, HALF, 0]} />
         <mesh geometry={geometry.inner} material={material.inner[tier]} position={[0, HALF * 0.6, 0]} scale={[1, 0.55, 1]} />
-        <mesh geometry={geometry.seal} material={material.seal} rotation={[Math.PI / 2, 0, 0]} />
+        <mesh geometry={geometry.seal} material={material.seal[tier]} rotation={[Math.PI / 2, 0, 0]} />
         <mesh geometry={geometry.ring} material={material.ring[tier]} rotation={[Math.PI / 2, 0, 0]} />
       </group>
       <sprite ref={halo} scale={1}>

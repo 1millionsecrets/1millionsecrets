@@ -2,7 +2,7 @@
 
 import { Plus, X } from 'lucide-react'
 import { useEffect } from 'react'
-import { formatCapsuleId } from '@/lib/capsules'
+import { formatCapsuleId, type Tier } from '@/lib/capsules'
 
 export function WelcomeOverlay({
   nextNumber,
@@ -11,7 +11,7 @@ export function WelcomeOverlay({
 }: {
   nextNumber: number
   onExplore: () => void
-  onSeal: () => void
+  onSeal: (tier: Tier) => void
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onExplore()
@@ -43,21 +43,35 @@ export function WelcomeOverlay({
           Seal your secret, confession, or prediction in deep space—encrypted until the entire vault opens to the
           world on Jan 1, 2035.
         </p>
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
-            onClick={onExplore}
-            className="h-11 flex-1 rounded-full border border-border bg-foreground/5 px-5 text-sm font-semibold text-foreground transition hover:bg-foreground/10"
+            onClick={() => onSeal('standard')}
+            className="flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-primary px-4 py-3 text-primary-foreground shadow-[0_0_28px_-4px_var(--primary)] transition hover:brightness-110"
           >
-            Explore Galaxy
+            <span className="flex items-center gap-1.5 text-sm font-bold">
+              <Plus className="size-4" aria-hidden="true" />
+              {`Seal ${formatCapsuleId(nextNumber)} — $3`}
+            </span>
+            <span className="text-xs font-medium opacity-80">Standard Cyan capsule · 300 characters</span>
           </button>
           <button
             type="button"
-            onClick={onSeal}
-            className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground shadow-[0_0_28px_var(--primary)] transition hover:brightness-110"
+            onClick={() => onSeal('vip')}
+            className="flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-gold px-4 py-3 text-gold-foreground shadow-[0_0_28px_-4px_var(--gold)] transition hover:brightness-110"
           >
-            <Plus className="size-4" aria-hidden="true" />
-            {`Seal Secret ${formatCapsuleId(nextNumber)} ($3)`}
+            <span className="flex items-center gap-1.5 text-sm font-bold">
+              <Plus className="size-4" aria-hidden="true" />
+              {`Seal VIP ${formatCapsuleId(nextNumber)} — $6`}
+            </span>
+            <span className="text-xs font-medium opacity-80">VIP Gold capsule · 1,200 characters · Core orbit</span>
+          </button>
+          <button
+            type="button"
+            onClick={onExplore}
+            className="h-11 rounded-full border border-border bg-foreground/5 px-5 text-sm font-semibold text-foreground transition hover:bg-foreground/10 sm:col-span-2"
+          >
+            Explore Galaxy
           </button>
         </div>
       </section>

@@ -11,8 +11,8 @@ export interface Capsule {
   id: number
   tier: Tier
   category: Category
-  platform: Platform
-  handle: string
+  tiktokUrl: string | null
+  instagramUrl: string | null
   teaser: string
   message: string | null
   createdAt: string
@@ -45,19 +45,57 @@ export const FILTERS: { value: Filter; label: string }[] = [
   { value: 'vip', label: 'VIP Gold ($6)' },
 ]
 
-export const HANDLE_PATTERN = /^[A-Za-z0-9._]{1,30}$/
+export const SOCIAL_URL_MAX = 200
+
+export const PLATFORMS: Record<Platform, { label: string; host: string; example: string }> = {
+  tiktok: { label: 'TikTok', host: 'tiktok.com', example: 'https://www.tiktok.com/@yourname' },
+  instagram: { label: 'Instagram', host: 'instagram.com', example: 'https://www.instagram.com/yourname' },
+}
 
 export function formatCapsuleId(id: number) {
   return `#${String(id).padStart(6, '0')}`
 }
 
-export function sanitizeHandle(raw: string) {
-  return raw.trim().replace(/^@+/, '')
+export function normalizeSocialUrl(platform: Platform, raw: string): string | null {
+  const value = raw.trim()
+  if (!value || value.length > SOCIAL_URL_MAX) return null
+  let url: URL
+  try {
+    url = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`)
+  } catch {
+    return null
+  }
+  const host = url.hostname.toLowerCase()
+  const base = PLATFORMS[platform].host
+  if (host !== base && !host.endsWith(`.${base}`)) return null
+  if (url.username || url.password || url.port) return null
+  const path = url.pathname.replace(/\/+$/, '')
+  if (!path || !/^[\w@.\-/%]+$/.test(path)) return null
+  return `https://${host}${path}`
 }
 
-export function socialUrl(platform: Platform, handle: string) {
-  const safe = encodeURIComponent(handle)
-  return platform === 'tiktok' ? `https://www.tiktok.com/@${safe}` : `https://www.instagram.com/${safe}/`
+export function socialLabel(url: string) {
+  try {
+    const { hostname, pathname } = new URL(url)
+    if (/^(vm|vt)\./.test(hostname)) return 'TikTok profile'
+    const segment = pathname.split('/').filter(Boolean)[0] ?? ''
+    if (!segment) return hostname
+    return segment.startsWith('@') ? segment : `@${segment}`
+  } catch {
+    return url
+  }
+}
+
+export function capsuleSocials(capsule: Capsule) {
+  const links: { platform: Platform; url: string; label: string }[] = []
+  if (capsule.tiktokUrl) links.push({ platform: 'tiktok', url: capsule.tiktokUrl, label: socialLabel(capsule.tiktokUrl) })
+  if (capsule.instagramUrl)
+    links.push({ platform: 'instagram', url: capsule.instagramUrl, label: socialLabel(capsule.instagramUrl) })
+  return links
+}
+
+function socialNames(capsule: Capsule) {
+  return capsuleSocials(capsule).map((s) => s.label.replace(/^@/, '').toLowerCase())
 }
 
 export function isVaultUnlocked(now: number = Date.now()) {
@@ -81,14 +119,14 @@ export function findCapsule(query: string, capsules: Capsule[]) {
   if (q.startsWith('@')) {
     const handle = q.slice(1)
     return (
-      capsules.find((c) => c.handle.toLowerCase() === handle) ??
-      capsules.find((c) => c.handle.toLowerCase().includes(handle)) ??
+      capsules.find((c) => socialNames(c).includes(handle)) ??
+      capsules.find((c) => socialNames(c).some((n) => n.includes(handle))) ??
       null
     )
   }
   return (
     capsules.find((c) => c.teaser.toLowerCase().includes(q)) ??
-    capsules.find((c) => c.handle.toLowerCase().includes(q)) ??
+    capsules.find((c) => socialNames(c).some((n) => n.includes(q))) ??
     null
   )
 }

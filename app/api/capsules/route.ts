@@ -4,13 +4,15 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { capsules } from '@/lib/db/schema'
 import {
-  HANDLE_PATTERN,
   MAX_CAPSULES,
+  PLATFORMS,
+  SOCIAL_URL_MAX,
   TEASER_MAX,
   TIERS,
   isVaultUnlocked,
-  sanitizeHandle,
+  normalizeSocialUrl,
   type Capsule,
+  type Platform,
 } from '@/lib/capsules'
 
 export const dynamic = 'force-dynamic'
@@ -22,8 +24,8 @@ function toPublic(row: Row, unlocked: boolean): Capsule {
     id: row.id,
     tier: row.tier as Capsule['tier'],
     category: row.category as Capsule['category'],
-    platform: row.platform as Capsule['platform'],
-    handle: row.handle,
+    tiktokUrl: row.tiktokUrl,
+    instagramUrl: row.instagramUrl,
     teaser: row.teaser,
     message: unlocked ? row.message : null,
     createdAt: row.createdAt.toISOString(),
@@ -40,14 +42,34 @@ export async function GET() {
   })
 }
 
+function socialField(platform: Platform) {
+  return z
+    .string()
+    .max(SOCIAL_URL_MAX)
+    .default('')
+    .transform((value, ctx) => {
+      if (!value.trim()) return null
+      const url = normalizeSocialUrl(platform, value)
+      if (!url) {
+        ctx.addIssue({ code: 'custom', message: `Enter a valid ${PLATFORMS[platform].label} profile link` })
+        return z.NEVER
+      }
+      return url
+    })
+}
+
 const sealSchema = z
   .object({
     tier: z.enum(['standard', 'vip']),
     category: z.enum(['confession', 'prediction', 'secret', 'letter']),
-    platform: z.enum(['tiktok', 'instagram']),
-    handle: z.string().transform(sanitizeHandle).pipe(z.string().regex(HANDLE_PATTERN, 'Invalid username')),
+    tiktokUrl: socialField('tiktok'),
+    instagramUrl: socialField('instagram'),
     teaser: z.string().trim().min(1, 'Teaser title is required').max(TEASER_MAX),
     message: z.string().trim().min(1, 'Secret message is required'),
+  })
+  .refine((data) => data.tiktokUrl || data.instagramUrl, {
+    message: 'Add your TikTok or Instagram profile link',
+    path: ['tiktokUrl'],
   })
   .refine((data) => data.message.length <= TIERS[data.tier].maxChars, {
     message: 'Secret message is too long for this tier',
