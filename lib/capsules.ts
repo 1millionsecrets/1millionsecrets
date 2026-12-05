@@ -7,6 +7,22 @@ export type Category = 'confession' | 'prediction' | 'secret' | 'letter'
 export type Platform = 'tiktok' | 'instagram'
 export type Filter = 'all' | Category | 'vip'
 
+export type Reaction = 'fire' | 'shock' | 'heart' | 'laugh'
+export type ReactionCounts = Record<Reaction, number>
+
+export const REACTIONS: { key: Reaction; emoji: string; label: string }[] = [
+  { key: 'fire', emoji: '🔥', label: 'Fire' },
+  { key: 'shock', emoji: '😱', label: 'Shocked' },
+  { key: 'heart', emoji: '❤️', label: 'Love' },
+  { key: 'laugh', emoji: '😂', label: 'Laughing' },
+]
+
+export const REACTION_KEYS = REACTIONS.map((r) => r.key) as [Reaction, ...Reaction[]]
+
+export function emptyReactions(): ReactionCounts {
+  return { fire: 0, shock: 0, heart: 0, laugh: 0 }
+}
+
 export interface Capsule {
   id: number
   tier: Tier
@@ -16,6 +32,28 @@ export interface Capsule {
   teaser: string
   message: string | null
   createdAt: string
+  reactions?: ReactionCounts
+}
+
+export const NO_REFUND_POLICY = 'All capsule purchases ($3 and $6) are permanent and non-refundable.'
+
+export function formatSealedDate(iso: string) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date
+    .toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    .toUpperCase()
+}
+
+export function socialRuleError(tier: Tier, tiktokUrl: string | null, instagramUrl: string | null) {
+  if (tier === 'vip') {
+    if (!tiktokUrl || !instagramUrl) return 'VIP Gold capsules need both your TikTok and Instagram profile links'
+    return null
+  }
+  if (!tiktokUrl && !instagramUrl) return 'Add your TikTok or Instagram profile link'
+  if (tiktokUrl && instagramUrl)
+    return 'Standard capsules include 1 social link. Choose TikTok or Instagram, or upgrade to VIP Gold for both'
+  return null
 }
 
 export interface CapsulesResponse {

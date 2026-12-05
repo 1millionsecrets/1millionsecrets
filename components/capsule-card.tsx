@@ -2,9 +2,18 @@
 
 import { Check, Lock, LockOpen, Share2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { CATEGORIES, PLATFORMS, capsuleSocials, formatCapsuleId, type Capsule } from '@/lib/capsules'
+import {
+  CATEGORIES,
+  PLATFORMS,
+  capsuleSocials,
+  formatCapsuleId,
+  formatSealedDate,
+  type Capsule,
+  type ReactionCounts,
+} from '@/lib/capsules'
 import { copyText, shareUrlFor } from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
+import { EmojiReactions } from './emoji-reactions'
 import { PlatformIcon } from './social-icons'
 
 const GLYPHS = 'ABCDEF0123456789#$%&@*+=<>/'
@@ -18,7 +27,15 @@ function cipherLines(id: number) {
   return [34, 28, 31].map((len) => Array.from({ length: len }, () => GLYPHS[Math.floor(next() * GLYPHS.length)]).join(''))
 }
 
-export function CapsuleCard({ capsule, onClose }: { capsule: Capsule; onClose: () => void }) {
+export function CapsuleCard({
+  capsule,
+  onClose,
+  onReactionsChange,
+}: {
+  capsule: Capsule
+  onClose: () => void
+  onReactionsChange: (id: number, reactions: ReactionCounts) => void
+}) {
   const [copied, setCopied] = useState(false)
   const vip = capsule.tier === 'vip'
   const unlocked = capsule.message != null
@@ -89,6 +106,12 @@ export function CapsuleCard({ capsule, onClose }: { capsule: Capsule; onClose: (
               {vip ? 'VIP GOLD · $6' : 'STANDARD · $3'}
             </span>
           </div>
+          <p className="font-mono text-[10px] tracking-[0.2em] text-foreground/80 uppercase">
+            <span className="text-foreground/60">Sealed on </span>
+            <time dateTime={capsule.createdAt} className="font-bold text-foreground">
+              {formatSealedDate(capsule.createdAt)}
+            </time>
+          </p>
         </div>
 
         <div className="relative flex h-px items-center justify-center sm:h-auto sm:w-px" aria-hidden="false">
@@ -154,11 +177,18 @@ export function CapsuleCard({ capsule, onClose }: { capsule: Capsule; onClose: (
             </div>
           )}
 
+          <EmojiReactions
+            capsuleId={capsule.id}
+            reactions={capsule.reactions}
+            vip={vip}
+            onChange={(reactions) => onReactionsChange(capsule.id, reactions)}
+          />
+
           <button
             type="button"
             onClick={share}
             className={cn(
-              'mt-1 flex h-9 w-fit items-center gap-2 rounded-full px-4 text-xs font-bold transition hover:brightness-110',
+              'flex h-9 w-fit items-center gap-2 rounded-full px-4 text-xs font-bold transition hover:brightness-110',
               vip ? 'bg-gold text-gold-foreground' : 'bg-primary text-primary-foreground',
             )}
           >

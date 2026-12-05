@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { findCapsule, matchesFilter, type Capsule, type CapsulesResponse, type Filter, type Tier } from '@/lib/capsules'
 import { CapsuleCard } from './capsule-card'
+import { LaunchCaption } from './launch-caption'
 import { SealModal } from './seal-modal'
 import { SealedShareCard } from './sealed-share-card'
 import { TopHud } from './top-hud'
@@ -37,6 +38,7 @@ export function SecretsApp({ initialSecretId }: { initialSecretId: number | null
   const [filter, setFilter] = useState<Filter>('all')
   const [focusId, setFocusId] = useState<number | null>(null)
   const [sealed, setSealed] = useState<Capsule | null>(null)
+  const [launching, setLaunching] = useState<Capsule | null>(null)
   const [newIds, setNewIds] = useState<Set<number>>(() => new Set())
   const deepLinkHandled = useRef(false)
 
@@ -46,7 +48,11 @@ export function SecretsApp({ initialSecretId }: { initialSecretId: number | null
     if (data.capsules.some((c) => c.id === initialSecretId)) setFocusId(initialSecretId)
   }, [data, initialSecretId])
 
-  const visible = useMemo(() => capsules.filter((c) => matchesFilter(c, filter)), [capsules, filter])
+  const launchingId = launching?.id
+  const visible = useMemo(
+    () => capsules.filter((c) => c.id !== launchingId && matchesFilter(c, filter)),
+    [capsules, filter, launchingId],
+  )
   const focused = focusId != null ? capsules.find((c) => c.id === focusId) ?? null : null
 
   const openModal = useCallback((tier: Tier) => {
@@ -76,11 +82,23 @@ export function SecretsApp({ initialSecretId }: { initialSecretId: number | null
     [capsules, filter, select],
   )
 
+  const randomWarp = useCallback(() => {
+    const pool = visible.length > 0 ? visible : capsules
+    const candidates = pool.length > 1 ? pool.filter((c) => c.id !== focusId) : pool
+    if (candidates.length === 0) return false
+    const pick = candidates[Math.floor(Math.random() * candidates.length)]
+    if (!matchesFilter(pick, filter)) setFilter('all')
+    select(pick.id)
+    return true
+  }, [visible, capsules, focusId, filter, select])
+
   const handleSealed = useCallback(
     (capsule: Capsule) => {
       setModalOpen(false)
       setFilter('all')
-      setNewIds((prev) => new Set(prev).add(capsule.id))
+      setFocusId(null)
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (reducedMotion) setNewIds((prev) => new Set(prev).add(capsule.id))
       mutate(
         (current) => ({
           capsules: [...(current?.capsules ?? []), capsule],
@@ -89,19 +107,33 @@ export function SecretsApp({ initialSecretId }: { initialSecretId: number | null
         }),
         { revalidate: true },
       )
-      setSealed(capsule)
+      if (reducedMotion) setSealed(capsule)
+      else setLaunching(capsule)
     },
     [mutate],
   )
+
+  const finishLaunch = useCallback(() => {
+    setLaunching((current) => {
+      if (current) setSealed(current)
+      return null
+    })
+  }, [])
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-background">
       <h1 className="sr-only">1MILLIONSECRETS — a vault of secrets orbiting until January 1, 2035</h1>
       <div className="absolute inset-0">
-        <GalaxyScene capsules={visible} focusId={focusId} newIds={newIds} nextNumber={nextNumber} onSelect={select} />
+        <GalaxyScene capsules={visible} focusId={focusId} newIds={newIds} nextNumber={nextNumber}
+          onSelect={select}
+          launching={launching}
+          onLaunchDone={finishLaunch}
+        />
       </div>
 
-      <TopHud total={total} filter={filter} onFilterChange={setFilter} onSeal={openModal} onSearch={search} />
+      {launching && <LaunchCaption key={launching.id} capsule={launching} onSkip={finishLaunch} />}
+
+      <TopHud total={total} filter={filter} onFilterChange={setFilter} onSeal={openModal} onSearch={search} onRandomWarp={randomWarp} />
 
       {welcomeOpen && !focused && !modalOpen && (
         <WelcomeOverlay nextNumber={nextNumber} onExplore={closeWelcome} onSeal={openModal} />

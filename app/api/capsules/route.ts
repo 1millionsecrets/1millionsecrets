@@ -9,17 +9,21 @@ import {
   SOCIAL_URL_MAX,
   TEASER_MAX,
   TIERS,
+  emptyReactions,
   isVaultUnlocked,
   normalizeSocialUrl,
+  socialRuleError,
   type Capsule,
   type Platform,
+  type ReactionCounts,
 } from '@/lib/capsules'
+import { getAllReactions } from '@/lib/db/reactions'
 
 export const dynamic = 'force-dynamic'
 
 type Row = typeof capsules.$inferSelect
 
-function toPublic(row: Row, unlocked: boolean): Capsule {
+function toPublic(row: Row, unlocked: boolean, reactions: ReactionCounts = emptyReactions()): Capsule {
   return {
     id: row.id,
     tier: row.tier as Capsule['tier'],
@@ -29,14 +33,19 @@ function toPublic(row: Row, unlocked: boolean): Capsule {
     teaser: row.teaser,
     message: unlocked ? row.message : null,
     createdAt: row.createdAt.toISOString(),
+    reactions,
   }
 }
 
 export async function GET() {
   const unlocked = isVaultUnlocked()
   const rows = await db.select().from(capsules).orderBy(asc(capsules.id))
+  const reactions = await getAllReactions().catch((error) => {
+    console.error('Failed to load capsule reactions', error)
+    return new Map<number, ReactionCounts>()
+  })
   return NextResponse.json({
-    capsules: rows.map((row) => toPublic(row, unlocked)),
+    capsules: rows.map((row) => toPublic(row, unlocked, reactions.get(row.id))),
     total: rows.length,
     unlocked,
   })
@@ -66,10 +75,11 @@ const sealSchema = z
     instagramUrl: socialField('instagram'),
     teaser: z.string().trim().min(1, 'Teaser title is required').max(TEASER_MAX),
     message: z.string().trim().min(1, 'Secret message is required'),
+    agreeNoRefunds: z.literal(true, { message: 'Agree to the no-refund policy to seal your capsule' }),
   })
-  .refine((data) => data.tiktokUrl || data.instagramUrl, {
-    message: 'Add your TikTok or Instagram profile link',
-    path: ['tiktokUrl'],
+  .superRefine((data, ctx) => {
+    const message = socialRuleError(data.tier, data.tiktokUrl, data.instagramUrl)
+    if (message) ctx.addIssue({ code: 'custom', message, path: ['tiktokUrl'] })
   })
   .refine((data) => data.message.length <= TIERS[data.tier].maxChars, {
     message: 'Secret message is too long for this tier',
@@ -92,6 +102,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'All 1,000,000 orbits are claimed.' }, { status: 409 })
   }
 
-  const [row] = await db.insert(capsules).values(parsed.data).returning()
+  const { agreeNoRefunds: _agreed, ...values } = parsed.data
+  const [row] = await db.insert(capsules).values(values).returning()
   return NextResponse.json({ capsule: toPublic(row, false) }, { status: 201 })
 }

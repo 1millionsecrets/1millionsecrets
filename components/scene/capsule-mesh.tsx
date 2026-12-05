@@ -6,23 +6,30 @@ import * as THREE from 'three'
 import { capsuleOrbit, type Capsule } from '@/lib/capsules'
 import { getBrushedTexture, getGlowTexture } from './textures'
 
-const RADIUS = 0.13
-const HALF = 0.2
+export const RADIUS = 0.13
+export const HALF = 0.2
 
 type Assets = ReturnType<typeof createAssets>
 let assets: Assets | null = null
 
-function tintedMetal(brushed: THREE.Texture, color: string, emissive: string) {
+function tintedMetal(
+  brushed: THREE.Texture,
+  color: string,
+  emissive: string,
+  { emissiveIntensity = 0.85, metalness = 0.55, roughness = 0.32 } = {},
+) {
   return new THREE.MeshStandardMaterial({
     color,
     emissive,
-    emissiveIntensity: 0.85,
-    metalness: 0.55,
-    roughness: 0.32,
+    emissiveIntensity,
+    metalness,
+    roughness,
     map: brushed,
     roughnessMap: brushed,
   })
 }
+
+export const VIP_SCALE = 1.35
 
 function createAssets() {
   const brushed = getBrushedTexture()
@@ -58,11 +65,11 @@ function createAssets() {
     material: {
       metal: {
         standard: tintedMetal(brushed, '#3fe4ff', '#0a8fb0'),
-        vip: tintedMetal(brushed, '#ffd257', '#b07a0a'),
+        vip: tintedMetal(brushed, '#ffe08a', '#e0a10f', { emissiveIntensity: 1.25, metalness: 0.9, roughness: 0.16 }),
       },
-      glass: { standard: glass(cyan, 0.35), vip: glass(gold, 0.5) },
-      inner: { standard: glowCore(cyan, 1.6), vip: glowCore(gold, 2.2) },
-      ring: { standard: glowCore(cyan, 3.2), vip: glowCore(gold, 4.5) },
+      glass: { standard: glass(cyan, 0.35), vip: glass(gold, 0.85) },
+      inner: { standard: glowCore(cyan, 1.6), vip: glowCore(gold, 3.2) },
+      ring: { standard: glowCore(cyan, 3.2), vip: glowCore(gold, 7) },
       seal: {
         standard: new THREE.MeshStandardMaterial({ color: '#0b6f88', metalness: 1, roughness: 0.4, side: THREE.DoubleSide }),
         vip: new THREE.MeshStandardMaterial({ color: '#8f630a', metalness: 1, roughness: 0.4, side: THREE.DoubleSide }),
@@ -72,7 +79,7 @@ function createAssets() {
   }
 }
 
-function getAssets() {
+export function getAssets() {
   if (!assets) assets = createAssets()
   return assets
 }
@@ -94,11 +101,12 @@ export function CapsuleMesh({
 }) {
   const { geometry, material } = getAssets()
   const tier = capsule.tier
-  const baseScale = tier === 'vip' ? 1.3 : 1
+  const baseScale = tier === 'vip' ? VIP_SCALE : 1
   const orbit = useMemo(() => capsuleOrbit(capsule.id, tier), [capsule.id, tier])
   const group = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
   const halo = useRef<THREE.Sprite>(null)
+  const light = useRef<THREE.PointLight>(null)
   const progress = useRef(isNew ? 0 : 1)
   const focusScale = useRef(1)
   const glow = getGlowTexture()
@@ -119,9 +127,16 @@ export function CapsuleMesh({
     group.current.scale.setScalar(baseScale * focusScale.current * (0.15 + 0.85 * p))
     body.current.rotation.set(Math.PI / 2 + orbit.tilt, t * 0.35 + orbit.phase, -angle)
     if (halo.current) {
-      const target = isFocused ? 2.6 : tier === 'vip' ? 1.5 : 1
+      const baseHalo = tier === 'vip' ? 2 : 1
+      const target = isFocused ? baseHalo * 1.25 : baseHalo
       const s = THREE.MathUtils.damp(halo.current.scale.x, target, 6, delta)
       halo.current.scale.set(s, s, 1)
+      const haloMaterial = halo.current.material
+      const baseOpacity = tier === 'vip' ? 0.7 : 0.3
+      haloMaterial.opacity = THREE.MathUtils.damp(haloMaterial.opacity, isFocused ? Math.min(baseOpacity * 2, 0.9) : baseOpacity, 6, delta)
+    }
+    if (light.current) {
+      light.current.intensity = THREE.MathUtils.damp(light.current.intensity, isFocused ? 1.5 : 0, 6, delta)
     }
   })
 
@@ -147,12 +162,12 @@ export function CapsuleMesh({
         <mesh geometry={geometry.seal} material={material.seal[tier]} rotation={[Math.PI / 2, 0, 0]} />
         <mesh geometry={geometry.ring} material={material.ring[tier]} rotation={[Math.PI / 2, 0, 0]} />
       </group>
+      <pointLight ref={light} intensity={0} distance={3} decay={2} color={tier === 'vip' ? '#ffd56b' : '#7cf0ff'} />
       <sprite ref={halo} scale={1}>
         <spriteMaterial
           map={glow}
           color={tier === 'vip' ? '#ffc53d' : '#2ee6ff'}
           transparent
-          opacity={tier === 'vip' ? 0.45 : 0.3}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />

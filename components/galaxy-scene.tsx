@@ -7,7 +7,10 @@ import { useCallback, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import type { Capsule } from '@/lib/capsules'
 import { CapsuleMesh } from './scene/capsule-mesh'
-import { GenesisCore, Nebula, OrbitLabel, OrbitLabelTracker, OrbitalRings, SpiralGalaxy } from './scene/cosmos'
+import { OrbitLabel, OrbitLabelTracker, OrbitalRings } from './scene/cosmos'
+import { GenesisCore, Nebula, SpiralGalaxy, StarGlints } from './scene/galaxy'
+import { LaunchSequence } from './scene/launch-sequence'
+import { TargetLock } from './scene/target-lock'
 
 type Registry = Map<number, THREE.Object3D>
 
@@ -70,6 +73,8 @@ function SceneContents({
   focusId,
   newIds,
   onSelect,
+  launching,
+  onLaunchDone,
   labelRef,
 }: Omit<GalaxySceneProps, 'nextNumber'> & { labelRef: React.RefObject<HTMLDivElement | null> }) {
   const registry = useRef<Registry>(new Map())
@@ -77,9 +82,12 @@ function SceneContents({
     if (obj) registry.current.set(id, obj)
     else registry.current.delete(id)
   }, [])
+  const focusedTier = focusId != null ? capsules.find((c) => c.id === focusId)?.tier : undefined
+  const getFocused = useCallback(() => (focusId != null ? registry.current.get(focusId) : undefined), [focusId])
 
   return (
     <>
+      {focusedTier && <TargetLock key={focusId} getTarget={getFocused} tier={focusedTier} />}
       <color attach="background" args={['#03040b']} />
       <ambientLight intensity={0.25} />
       <directionalLight position={[8, 10, 6]} intensity={1.2} color="#dbeafe" />
@@ -89,7 +97,8 @@ function SceneContents({
         <Lightformer form="ring" intensity={4} color="#fde68a" position={[5, 2, 4]} scale={2} />
       </Environment>
 
-      <Stars radius={140} depth={70} count={7000} factor={4.5} saturation={0.3} fade speed={1.2} />
+      <Stars radius={140} depth={70} count={8000} factor={4.5} saturation={0.4} fade speed={1.2} />
+      <StarGlints />
       <Nebula />
       <SpiralGalaxy />
       <GenesisCore />
@@ -106,6 +115,8 @@ function SceneContents({
           register={register}
         />
       ))}
+
+      {launching && <LaunchSequence key={launching.id} capsule={launching} onDone={onLaunchDone} />}
 
       <OrbitControls
         makeDefault
@@ -134,6 +145,8 @@ export interface GalaxySceneProps {
   newIds: Set<number>
   nextNumber: number
   onSelect: (id: number) => void
+  launching: Capsule | null
+  onLaunchDone: () => void
 }
 
 export default function GalaxyScene({ nextNumber, ...props }: GalaxySceneProps) {
@@ -148,7 +161,7 @@ export default function GalaxyScene({ nextNumber, ...props }: GalaxySceneProps) 
       >
         <SceneContents {...props} labelRef={labelRef} />
       </Canvas>
-      <OrbitLabel labelRef={labelRef} nextNumber={nextNumber} visible={props.focusId == null} />
+      <OrbitLabel labelRef={labelRef} nextNumber={nextNumber} visible={props.focusId == null && !props.launching} />
     </div>
   )
 }
