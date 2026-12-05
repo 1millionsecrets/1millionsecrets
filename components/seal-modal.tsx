@@ -4,12 +4,12 @@ import { Loader2, Lock, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   CATEGORIES,
-  HANDLE_PATTERN,
+  PLATFORMS,
+  SOCIAL_URL_MAX,
   TEASER_MAX,
   TIERS,
   formatCapsuleId,
-  sanitizeHandle,
-  socialUrl,
+  normalizeSocialUrl,
   type Capsule,
   type Category,
   type Platform,
@@ -23,18 +23,19 @@ const fieldClass =
 
 export function SealModal({
   nextNumber,
+  initialTier,
   onClose,
   onSealed,
 }: {
   nextNumber: number
+  initialTier: Tier
   onClose: () => void
   onSealed: (capsule: Capsule) => void
 }) {
   const ids = useId()
-  const [tier, setTier] = useState<Tier>('standard')
+  const [tier, setTier] = useState<Tier>(initialTier)
   const [category, setCategory] = useState<Category>('secret')
-  const [platform, setPlatform] = useState<Platform>('tiktok')
-  const [handle, setHandle] = useState('')
+  const [socials, setSocials] = useState<Record<Platform, string>>({ tiktok: '', instagram: '' })
   const [teaser, setTeaser] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -42,11 +43,15 @@ export function SealModal({
   const firstField = useRef<HTMLButtonElement>(null)
 
   const maxChars = TIERS[tier].maxChars
-  const cleanHandle = sanitizeHandle(handle)
-  const handleValid = HANDLE_PATTERN.test(cleanHandle)
+  const normalized: Record<Platform, string | null> = {
+    tiktok: normalizeSocialUrl('tiktok', socials.tiktok),
+    instagram: normalizeSocialUrl('instagram', socials.instagram),
+  }
+  const invalid = (p: Platform) => socials[p].trim().length > 0 && normalized[p] == null
+  const socialsValid = (normalized.tiktok || normalized.instagram) && !invalid('tiktok') && !invalid('instagram')
   const tooLong = message.length > maxChars
   const vip = tier === 'vip'
-  const canSubmit = handleValid && teaser.trim().length > 0 && message.trim().length > 0 && !tooLong && !submitting
+  const canSubmit = socialsValid && teaser.trim().length > 0 && message.trim().length > 0 && !tooLong && !submitting
 
   useEffect(() => {
     firstField.current?.focus()
@@ -64,7 +69,14 @@ export function SealModal({
       const res = await fetch('/api/capsules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tier, category, platform, handle: cleanHandle, teaser, message }),
+        body: JSON.stringify({
+          tier,
+          category,
+          tiktokUrl: normalized.tiktok ?? '',
+          instagramUrl: normalized.instagram ?? '',
+          teaser,
+          message,
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Could not seal your secret')
@@ -159,51 +171,41 @@ export function SealModal({
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor={`${ids}-handle`} className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-              Social handle
-            </label>
-            <div className="flex gap-2">
-              <div role="radiogroup" aria-label="Platform" className="flex shrink-0 rounded-xl border border-border bg-background/50 p-1">
-                {(['tiktok', 'instagram'] as Platform[]).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    role="radio"
-                    aria-checked={platform === p}
-                    aria-label={p === 'tiktok' ? 'TikTok' : 'Instagram'}
-                    onClick={() => setPlatform(p)}
-                    className={cn(
-                      'flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition',
-                      platform === p ? 'bg-foreground/15 text-foreground' : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    <PlatformIcon platform={p} className="size-4" />
-                    <span className="hidden sm:inline">{p === 'tiktok' ? 'TikTok' : 'Instagram'}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="relative min-w-0 flex-1">
-                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground">@</span>
-                <input
-                  id={`${ids}-handle`}
-                  value={handle}
-                  onChange={(e) => setHandle(e.target.value)}
-                  placeholder="username"
-                  autoComplete="off"
-                  maxLength={31}
-                  aria-invalid={handle.length > 0 && !handleValid}
-                  aria-describedby={`${ids}-handle-hint`}
-                  className={cn(fieldClass, 'h-11 pl-7')}
-                />
-              </div>
-            </div>
-            <p id={`${ids}-handle-hint`} className="truncate font-mono text-[11px] text-muted-foreground">
-              {handle.length === 0
-                ? 'Letters, numbers, periods, and underscores only.'
-                : handleValid
-                  ? socialUrl(platform, cleanHandle).replace('https://www.', '')
-                  : 'Use letters, numbers, periods, and underscores (max 30).'}
+            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Social profile links</span>
+            <p className="-mt-1 text-xs leading-relaxed text-muted-foreground">
+              Paste your full profile link so people can still find you if you change your username. Add at least one.
             </p>
+            {(['tiktok', 'instagram'] as Platform[]).map((p) => (
+              <div key={p} className="flex flex-col gap-1">
+                <label htmlFor={`${ids}-${p}`} className="sr-only">
+                  {`${PLATFORMS[p].label} profile link`}
+                </label>
+                <div className="relative">
+                  <PlatformIcon
+                    platform={p}
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-foreground"
+                  />
+                  <input
+                    id={`${ids}-${p}`}
+                    type="url"
+                    inputMode="url"
+                    value={socials[p]}
+                    onChange={(e) => setSocials((prev) => ({ ...prev, [p]: e.target.value }))}
+                    placeholder={PLATFORMS[p].example}
+                    autoComplete="off"
+                    maxLength={SOCIAL_URL_MAX}
+                    aria-invalid={invalid(p)}
+                    aria-describedby={invalid(p) ? `${ids}-${p}-error` : undefined}
+                    className={cn(fieldClass, 'h-11 pl-10', invalid(p) && 'border-destructive/60')}
+                  />
+                </div>
+                {invalid(p) && (
+                  <p id={`${ids}-${p}-error`} className="text-xs text-destructive">
+                    {`Use a ${PLATFORMS[p].label} link, like ${PLATFORMS[p].example}`}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -271,7 +273,7 @@ export function SealModal({
             )}
           >
             {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-            {submitting ? 'Launching…' : `Seal & Launch ($${TIERS[tier].price})`}
+            {submitting ? 'Launching…' : `Seal & Launch ${TIERS[tier].label} — $${TIERS[tier].price}`}
           </button>
         </form>
       </section>

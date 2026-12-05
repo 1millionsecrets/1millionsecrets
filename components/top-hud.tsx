@@ -2,7 +2,7 @@
 
 import { LockKeyhole, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
-import { FILTERS, MAX_CAPSULES, type Filter } from '@/lib/capsules'
+import { FILTERS, MAX_CAPSULES, type Filter, type Tier } from '@/lib/capsules'
 import { cn } from '@/lib/utils'
 import { MasterCountdown } from './master-countdown'
 
@@ -16,7 +16,7 @@ export function TopHud({
   total: number
   filter: Filter
   onFilterChange: (filter: Filter) => void
-  onSeal: () => void
+  onSeal: (tier: Tier) => void
   onSearch: (query: string) => boolean
 }) {
   const [query, setQuery] = useState('')
@@ -83,14 +83,30 @@ export function TopHud({
           )}
         </form>
 
-        <button
-          type="button"
-          onClick={onSeal}
-          className="order-2 ml-auto flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold tracking-wider text-primary-foreground shadow-[0_0_24px_var(--primary)] transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none sm:order-none sm:ml-0 sm:text-sm"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          SEAL SECRET ($3)
-        </button>
+        <div className="order-2 flex w-full gap-2 sm:order-none sm:w-auto">
+          <button
+            type="button"
+            onClick={() => onSeal('standard')}
+            className="flex h-10 flex-1 flex-col items-center justify-center rounded-full bg-primary px-4 leading-none text-primary-foreground shadow-[0_0_24px_-4px_var(--primary)] transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none sm:flex-none"
+          >
+            <span className="flex items-center gap-1 text-xs font-bold tracking-wider">
+              <Plus className="size-3.5" aria-hidden="true" />
+              SEAL SECRET $3
+            </span>
+            <span className="mt-0.5 text-[10px] font-medium opacity-80">Standard Cyan · 300 chars</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSeal('vip')}
+            className="flex h-10 flex-1 flex-col items-center justify-center rounded-full bg-gold px-4 leading-none text-gold-foreground shadow-[0_0_24px_-4px_var(--gold)] transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none sm:flex-none"
+          >
+            <span className="flex items-center gap-1 text-xs font-bold tracking-wider">
+              <Plus className="size-3.5" aria-hidden="true" />
+              SEAL VIP $6
+            </span>
+            <span className="mt-0.5 text-[10px] font-medium opacity-80">VIP Gold · 1,200 chars</span>
+          </button>
+        </div>
       </div>
 
       <nav aria-label="Capsule categories" className="pointer-events-auto -mx-2 overflow-x-auto px-2 sm:-mx-3 sm:px-3 [&::-webkit-scrollbar]:hidden">

@@ -2,7 +2,7 @@
 
 import { Check, Lock, LockOpen, Share2, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { CATEGORIES, formatCapsuleId, socialUrl, type Capsule } from '@/lib/capsules'
+import { CATEGORIES, PLATFORMS, capsuleSocials, formatCapsuleId, type Capsule } from '@/lib/capsules'
 import { copyText, shareUrlFor } from '@/lib/clipboard'
 import { cn } from '@/lib/utils'
 import { PlatformIcon } from './social-icons'
@@ -56,29 +56,37 @@ export function CapsuleCard({ capsule, onClose }: { capsule: Capsule; onClose: (
           <X className="size-4" aria-hidden="true" />
         </button>
 
-        <div className="brushed-metal flex flex-col justify-center gap-3 px-6 py-5 sm:w-[38%] sm:py-8 sm:pr-8 sm:pl-12">
-          <span className="font-mono text-[10px] tracking-[0.3em] text-muted-foreground uppercase">Capsule</span>
+        <div
+          className={cn(
+            'flex flex-col justify-center gap-3 px-6 py-5 sm:w-[38%] sm:py-8 sm:pr-8 sm:pl-12',
+            vip ? 'brushed-gold' : 'brushed-cyan',
+          )}
+        >
+          <span className="font-mono text-[10px] tracking-[0.3em] text-foreground/70 uppercase">Capsule</span>
           <span className="font-mono text-3xl font-bold text-foreground tabular-nums sm:text-4xl">
             {formatCapsuleId(capsule.id)}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={socialUrl(capsule.platform, capsule.handle)}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border bg-background/50 px-3 text-xs font-medium text-foreground transition hover:border-primary/60"
-            >
-              <PlatformIcon platform={capsule.platform} className="size-3.5 shrink-0" />
-              <span className="truncate">@{capsule.handle}</span>
-              <span className="sr-only">{`on ${capsule.platform === 'tiktok' ? 'TikTok' : 'Instagram'} (opens in new tab)`}</span>
-            </a>
+            {capsuleSocials(capsule).map((social) => (
+              <a
+                key={social.platform}
+                href={social.url}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="flex h-7 max-w-full items-center gap-1.5 rounded-full border border-foreground/20 bg-background/40 px-3 text-xs font-medium text-foreground transition hover:border-foreground/60"
+              >
+                <PlatformIcon platform={social.platform} className="size-3.5 shrink-0" />
+                <span className="truncate">{social.label}</span>
+                <span className="sr-only">{`on ${PLATFORMS[social.platform].label} (opens in new tab)`}</span>
+              </a>
+            ))}
             <span
               className={cn(
                 'flex h-7 items-center rounded-full px-3 font-mono text-[10px] font-bold tracking-[0.2em]',
-                vip ? 'bg-gold/20 text-gold' : 'bg-primary/15 text-primary',
+                vip ? 'bg-gold text-gold-foreground' : 'bg-primary text-primary-foreground',
               )}
             >
-              {vip ? 'VIP GOLD' : 'STANDARD'}
+              {vip ? 'VIP GOLD · $6' : 'STANDARD · $3'}
             </span>
           </div>
         </div>
@@ -103,7 +111,7 @@ export function CapsuleCard({ capsule, onClose }: { capsule: Capsule; onClose: (
         <div
           className={cn(
             'flex flex-1 flex-col gap-3 px-6 py-5 backdrop-blur-xl sm:py-7 sm:pr-16 sm:pl-8',
-            vip ? 'bg-gold/10' : 'bg-primary/10',
+            vip ? 'bg-gold/25' : 'bg-primary/25',
           )}
         >
           <span
